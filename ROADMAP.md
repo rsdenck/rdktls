@@ -87,10 +87,11 @@ The phases below follow the master roadmap direction. Status reflects the curren
 - **Dependencies**: none.
 
 ### Phase 1: Cryptographic Core
-- **Status**: Planned (foundations partially exist: `tls.Target`, `pqc.Capability`, engine interface).
-- **Deliverables**: normalized models for asset/endpoint/capability/evidence/finding; engine capability schema; error/evidence conventions; version metadata; test fixtures.
-- **Acceptance criteria**: engines expose normalized capability information through common interfaces; evidence fields are consistent; no fake support claims.
+- **Status**: In Progress (initial models created under `internal/core/`; see implementation status).
+- **Deliverables**: normalized models for asset/endpoint/capability/evidence/finding under `internal/core/models`; normalized capability schema under `internal/core/capabilities`; evidence metadata conventions under `internal/core/evidence`; compatibility adapters to existing `tls.ScanResult` and `pqc.Result`; test fixtures for model serialization.
+- **Acceptance criteria**: core model types are functional and importable; `go build ./...` passes; capability normalization maps native engine detect output without loss; evidence includes timestamp, method, engine, limitations; no fake support claims.
 - **Dependencies**: Phase 0.
+- **Implementation status (2026-12-03)**: `internal/core/models/types.go`, `internal/core/capabilities/types.go`, `internal/core/evidence/types.go` created; `go build ./...` passes; Phase 1 increment considered started; further work: unit tests, full adapter mappings, deterministic TLS fixtures.
 
 ### Phase 2: Discovery and Inventory
 - **Status**: Planned (local tool/server detection exists as partial building block).
