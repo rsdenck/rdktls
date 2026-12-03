@@ -1,0 +1,30 @@
+# Binaries
+/bin/
+/dist/
+/rdktls
+/rdktls.exe
+*.test
+*.out
+coverage.*
+*.coverprofile
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Temporary
+/tmp/
+*.tmp
+
+# Environment/secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local build artifacts
+*.log
