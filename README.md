@@ -1,6 +1,6 @@
 # rdktls
 
-**Post-Quantum TLS Manager** — discovery, assessment, and automation for TLS environments with post-quantum readiness in mind.
+**Post-Quantum TLS Manager** - discovery, assessment, and automation for TLS environments with post-quantum readiness in mind.
 
 > Objective: make post-quantum cryptography assessment and adoption accessible, automated, and reproducible.
 
@@ -131,4 +131,4 @@ Versioning/release identity policy: use only `rsdenck | piptr@protonmail` with `
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).

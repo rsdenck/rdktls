@@ -1,4 +1,4 @@
-.PHONY: all build test lint vet fmt clean scan-engines help
+.PHONY: all build test lint vet fmt clean scan-engines docs-check help
 
 BINARY := rdktls
 CMD := ./cmd/rdktls
@@ -38,8 +38,11 @@ lint:
 security:
 	@command -v govulncheck >/dev/null 2>&1 && govulncheck ./... || echo "govulncheck not installed; skipping"
 
+docs-check:
+	./scripts/check-docs.sh
+
 clean:
 	rm -rf bin dist coverage.out
 
 help:
-	@echo "Targets: all build build-all test vet fmt fmt-fix lint security clean"
+	@echo "Targets: all build build-all test vet fmt fmt-fix lint security docs-check clean"

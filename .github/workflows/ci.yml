@@ -14,6 +14,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  docs-check:
+    name: docs check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Markdown documentation standards
+        run: ./scripts/check-docs.sh
+
   test:
     name: test (${{ matrix.os }}, go${{ matrix.go }})
     runs-on: ${{ matrix.os }}
