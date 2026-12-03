@@ -4,46 +4,52 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/rsdenck/rdktls/internal/config"
 	"github.com/rsdenck/rdktls/internal/security"
 	tlstypes "github.com/rsdenck/rdktls/internal/tls"
 )
 
+type scanArgs struct {
+	Domain     string
+	Port       int
+	ServerName string
+	Engine     string
+}
+
 func (a *App) runScan(ctx context.Context, g GlobalOptions, args []string) int {
 	if g.Help || hasHelp(args) {
-		fmt.Fprintln(a.Out, "Usage: rdktls scan --domain <domain> [--port 443] [--servername <name>] [--engine native|openssl|wolfssl]")
+		a.printScanUsage()
 		return ExitOK
 	}
-	fs := commonFlagSet("scan")
-	domain := fs.String("domain", "", "Target domain or IP")
-	port := fs.Int("port", config.DefaultPort, "Target port")
-	serverName := fs.String("servername", "", "TLS SNI server name")
-	engineName := fs.String("engine", "native", "Engine: native, openssl, wolfssl")
-	if err := fs.Parse(args); err != nil {
-		a.errf("scan: %v\n", err)
+	parsed, err := parseScanArgs(args)
+	if err != nil {
+		a.errf("Error: %v\n\n", err)
+		a.printScanUsage()
 		return ExitUsage
 	}
-	if *domain == "" {
-		a.errf("scan: --domain is required\n")
+	if parsed.Domain == "" {
+		a.errf("%s", scanMissingDomainMessage)
 		return ExitUsage
 	}
-	d, err := security.ValidateDomain(*domain)
+
+	d, err := security.ValidateDomain(parsed.Domain)
 	if err != nil {
 		a.errf("scan: %v\n", err)
 		return ExitUsage
 	}
-	p, err := security.ValidatePort(*port)
+	p, err := security.ValidatePort(parsed.Port)
 	if err != nil {
 		a.errf("scan: %v\n", err)
 		return ExitUsage
 	}
-	sni, err := security.ValidateServerName(*serverName)
+	sni, err := security.ValidateServerName(parsed.ServerName)
 	if err != nil {
 		a.errf("scan: %v\n", err)
 		return ExitUsage
 	}
-	en, err := security.ValidateEngine(*engineName)
+	en, err := security.ValidateEngine(parsed.Engine)
 	if err != nil {
 		a.errf("scan: %v\n", err)
 		return ExitUsage
@@ -70,6 +76,141 @@ func (a *App) runScan(ctx context.Context, g GlobalOptions, args []string) int {
 		return ExitError
 	}
 	return ExitOK
+}
+
+const scanMissingDomainMessage = `Error: target domain is required.
+
+Usage:
+  rdktls scan <domain> [options]
+  rdktls scan --domain <domain> [options]
+
+Examples:
+  rdktls scan denck.pro
+  rdktls scan denck.pro --port 443
+  rdktls scan --domain denck.pro --engine native
+`
+
+func (a *App) printScanUsage() {
+	fmt.Fprint(a.Out, `Usage:
+  rdktls scan <domain> [options]
+  rdktls scan --domain <domain> [options]
+
+Examples:
+  rdktls scan denck.pro
+  rdktls scan denck.pro --port 443
+  rdktls scan --domain denck.pro --engine native
+`)
+}
+
+func parseScanArgs(args []string) (scanArgs, error) {
+	out := scanArgs{Port: config.DefaultPort, Engine: "native"}
+	var (
+		domainFlag    string
+		domainFlagSet bool
+		posDomain     string
+		posDomainSet  bool
+	)
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			for j := i + 1; j < len(args); j++ {
+				if posDomainSet {
+					return scanArgs{}, fmt.Errorf("unexpected argument: %s", args[j])
+				}
+				posDomain = args[j]
+				posDomainSet = true
+			}
+			break
+		}
+		if strings.HasPrefix(arg, "-") {
+			name, value, hasValue := splitFlag(arg)
+			switch name {
+			case "h", "help":
+				// handled by caller
+				continue
+			case "domain":
+				v, next, err := flagValue(args, i, name, value, hasValue)
+				if err != nil {
+					return scanArgs{}, err
+				}
+				if domainFlagSet {
+					return scanArgs{}, fmt.Errorf("duplicate flag: --domain")
+				}
+				domainFlag = v
+				domainFlagSet = true
+				i = next
+			case "port":
+				v, next, err := flagValue(args, i, name, value, hasValue)
+				if err != nil {
+					return scanArgs{}, err
+				}
+				p, err := strconv.Atoi(v)
+				if err != nil {
+					return scanArgs{}, fmt.Errorf("invalid value for --port: %s", v)
+				}
+				out.Port = p
+				i = next
+			case "servername":
+				v, next, err := flagValue(args, i, name, value, hasValue)
+				if err != nil {
+					return scanArgs{}, err
+				}
+				out.ServerName = v
+				i = next
+			case "engine":
+				v, next, err := flagValue(args, i, name, value, hasValue)
+				if err != nil {
+					return scanArgs{}, err
+				}
+				out.Engine = v
+				i = next
+			default:
+				return scanArgs{}, fmt.Errorf("unknown flag: %s", arg)
+			}
+			continue
+		}
+
+		if posDomainSet {
+			return scanArgs{}, fmt.Errorf("unexpected argument: %s", arg)
+		}
+		posDomain = arg
+		posDomainSet = true
+	}
+
+	if domainFlagSet && posDomainSet && domainFlag != posDomain {
+		return scanArgs{}, fmt.Errorf("conflicting domains: positional %q and --domain %q", posDomain, domainFlag)
+	}
+	if domainFlagSet {
+		out.Domain = domainFlag
+	} else if posDomainSet {
+		out.Domain = posDomain
+	}
+	return out, nil
+}
+
+func splitFlag(arg string) (name string, value string, hasValue bool) {
+	a := strings.TrimLeft(arg, "-")
+	if i := strings.IndexByte(a, '='); i >= 0 {
+		return a[:i], a[i+1:], true
+	}
+	return a, "", false
+}
+
+func flagValue(args []string, i int, name, value string, hasValue bool) (string, int, error) {
+	if hasValue {
+		if value == "" {
+			return "", i, fmt.Errorf("flag needs a value: --%s", name)
+		}
+		return value, i, nil
+	}
+	if i+1 >= len(args) {
+		return "", i, fmt.Errorf("flag needs a value: --%s", name)
+	}
+	if args[i+1] == "" {
+		return "", i + 1, fmt.Errorf("flag needs a value: --%s", name)
+	}
+	return args[i+1], i + 1, nil
 }
 
 func (a *App) printScanResult(g GlobalOptions, res tlstypes.ScanResult) {

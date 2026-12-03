@@ -13,6 +13,10 @@ cmd/rdktls/                 CLI entrypoint
 internal/app/               signal-aware context
 internal/cli/               command parsing, dispatch, output
 internal/config/            build/version/default constants
+internal/core/              core data models, capability normalization, evidence (new)
+  models/                   Asset, Endpoint, Certificate, Finding, AssessmentResult, ScanResultCompat, ToTLSScanResult, ToPQCResult
+  capabilities/             Capability, NormalizedCapability, MapFromNativeEngineCapability
+  evidence/                 Evidence, NewEvidence, evidence conventions
 internal/security/          input validation, safe command exec, file controls, prompts
 internal/tls/               TLS target/options/result/cert models
 internal/pqc/               PQC options/result/capability models
@@ -20,7 +24,11 @@ internal/engines/           engine interface and registry
 internal/engines/native/    Go crypto/tls engine
 internal/engines/openssl/   OpenSSL CLI adapter (best effort)
 internal/engines/wolfssl/   wolfSSL adapter (minimal/best effort)
-internal/discovery/         local environment/tool detection
+internal/core/              core data models, capability normalization, evidence (new)
+  models/                   Asset, Endpoint, Certificate, Finding, AssessmentResult, ScanResultCompat, ToTLSScanResult, ToPQCResult
+  capabilities/             Capability, NormalizedCapability, MapFromNativeEngineCapability
+  evidence/                 Evidence, NewEvidence, evidence conventions
+internal/discovery/         local environment/tool detection; Inventory struct; EndpointFromBinary/FromCurlAvailability
 internal/servers/           NGINX/Apache detection and read-only inspection
 internal/certificates/      x509-to-model helper
 internal/prompts/           confirmation prompt handling
@@ -35,8 +43,9 @@ scripts/                    documentation checks
 2. `cli.App` parses global flags and dispatches to command handlers.
 3. Command handlers validate input through `internal/security`.
 4. Handlers resolve an engine from `internal/engines.Registry`.
-5. Engines perform scan/certificate/PQC operations and return normalized structs.
-6. CLI renders human-readable output and exit codes.
+5. Engines perform scan/certificate/PQC operations and return normalized structs (`tls.ScanResult`, `pqc.Result`).
+6. Optionally, core models may be used to enrich outputs: `ToTLSScanResult` / `ToPQCResult` convert core `AssessmentResult`/`Finding` to compatibility structs; `Evidence` provides traceable metadata (method, timestamp, engine, limitations).
+7. CLI renders human-readable output and exit codes.
 
 ### Current interfaces
 

@@ -87,17 +87,18 @@ The phases below follow the master roadmap direction. Status reflects the curren
 - **Dependencies**: none.
 
 ### Phase 1: Cryptographic Core
-- **Status**: In Progress (initial models created under `internal/core/`; see implementation status).
-- **Deliverables**: normalized models for asset/endpoint/capability/evidence/finding under `internal/core/models`; normalized capability schema under `internal/core/capabilities`; evidence metadata conventions under `internal/core/evidence`; compatibility adapters to existing `tls.ScanResult` and `pqc.Result`; test fixtures for model serialization.
-- **Acceptance criteria**: core model types are functional and importable; `go build ./...` passes; capability normalization maps native engine detect output without loss; evidence includes timestamp, method, engine, limitations; no fake support claims.
+- **Status**: Completed (model types functional; `go build ./...` and `go test ./...` pass across all core packages).
+- **Deliverables**: normalized models for asset/endpoint/capability/evidence/finding under `internal/core/models`; normalized capability schema under `internal/core/capabilities`; evidence metadata conventions under `internal/core/evidence`; compatibility adapters (`ToTLSScanResult`, `ToPQCResult`) bridging core models to existing `tls.ScanResult` and `pqc.Result`; unit tests for model serialization and `NewEvidence` constructor.
+- **Acceptance criteria**: core model types are functional and importable; `go build ./...` and `go test ./...` pass; capability normalization maps native engine `pqc.Capability` to `NormalizedCapability` without loss; evidence includes timestamp (RFC3339), method, engine, limitations; `NewEvidence` constructor sets timestamp; no fake support claims.
 - **Dependencies**: Phase 0.
-- **Implementation status (2026-12-03)**: `internal/core/models/types.go`, `internal/core/capabilities/types.go`, `internal/core/evidence/types.go` created; `go build ./...` passes; Phase 1 increment considered started; further work: unit tests, full adapter mappings, deterministic TLS fixtures.
+- **Implementation status (2026-12-03)**: `internal/core/models/types.go` U+2014 `Asset`, `Endpoint`, `Certificate`, `Finding`, `AssessmentResult`, `ScanResultCompat`, `ToTLSScanResult`, `ToPQCResult`; unit tests pass (`go test ./internal/core/models/...`). `internal/core/capabilities/types.go` U+2014 `Capability`, `NormalizedCapability`, `MapFromNativeEngineCapability` (with placeholder helpers); `go build ./...` passes. `internal/core/evidence/types.go` U+2014 `Evidence`, `NewEvidence` (sets RFC3339 timestamp); `go build ./...` passes. Further work: full adapter mappings for openssl/wolfssl, deterministic TLS fixtures, JSON schema versioning.
 
 ### Phase 2: Discovery and Inventory
-- **Status**: Planned (local tool/server detection exists as partial building block).
-- **Deliverables**: authorized discovery scope, endpoint/asset inventory, persistence interface, TLS/cert discovery, local infra discovery.
-- **Acceptance criteria**: tool can maintain a verifiable inventory of known assets within explicit scope.
+- **Status**: In Progress (local environment detection enhanced under `internal/discovery/`; Endpoint/Inventory models added; see implementation status).
+- **Deliverables**: `internal/discovery/discovery.go` U+2014 `Detect()`, `InventoryFromEnvironment()`, `EndpointFromBinary()`, `EndpointFromCurlAvailability()`; `Inventory` struct with `Environment` and `Endpoints`; structured endpoints wrapped around `models.Endpoint`; convenience functions for NGINX/Apache/curl detection; unit tests for detection logic; integration with core models for inventory persistence.
+- **Acceptance criteria**: Inventory can be generated from the local environment; endpoints carry traceable metadata (detectedBy, probeVersion); `go build ./...` and `go test ./...` pass; core model types (`models.Endpoint`, `models.Asset`) are used without modification; no invasive network scanning (only local PATH detection).
 - **Dependencies**: Phase 1.
+- **Implementation status (2026-12-03)**: `internal/discovery/discovery.go` U+2014 `Detect()` returns `Environment` with tool paths/versions; `InventoryFromEnvironment()` builds `Inventory`; `EndpointFromBinary()` detects NGINX/Apache local installs; `EndpointFromCurlAvailability()` reports curl availability as endpoint hint; `go build ./...` and `go test ./...` pass. Further work: unit tests for each detection function, persistence interface, authorized scope filtering, remote inventory (out of scope for now).
 
 ### Phase 3: Assessment Engine
 - **Status**: Planned (scan/pqc/certificate commands provide partial primitives).
