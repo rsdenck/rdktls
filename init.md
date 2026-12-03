@@ -184,4 +184,4 @@ Nunca modificar configurações sem autorização.
 - CRIAR O GIT ACTIONS COMPLETO - COM CI COMPLETO DE VERSÕES!
 - PADRÃO DE SEGURANÇA: CAÇAR FALHAS NO SCRIPT -> NÃO PODE SER UM NOVO VETOR DE ATAQUE!
 - DEFINIR O ESCOPO DE SEGURANÇA PARA O CI COMPLETO!
-- VERSIONAR USANDO APENAS: rsdenck | piptr@protonmail.com -> gh - github cli!
+- VERSIONAR USANDO APENAS: rsdenck | identidade Git local configurada pelo mantenedor (sem expor e-mail pessoal no repo) -> gh - github cli!

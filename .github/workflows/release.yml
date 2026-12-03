@@ -25,10 +25,10 @@ jobs:
           go-version: '1.26.x'
           cache: true
 
-      - name: "Configure Git identity (policy: rsdenck | piptr@protonmail.com)"
+      - name: "Configure Git identity (policy: rsdenck)"
         run: |
           git config --global user.name "rsdenck"
-          git config --global user.email "piptr@protonmail.com"
+          git config --global user.email "rsdenck@users.noreply.github.com"
 
       - name: Build artifacts
         run: |

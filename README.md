@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/rdktls-logo.png" alt="rdktls logo" width="520">
+</p>
+
 # rdktls
 
 **Post-Quantum TLS Manager** - discovery, assessment, and automation for TLS environments with post-quantum readiness in mind.
@@ -127,7 +131,7 @@ GitHub Actions workflows provide:
 - Security: govulncheck, static checks, dependency review, secret scan
 - Release: semver tags, cross-platform builds, checksums, GitHub Release via `gh`
 
-Versioning/release identity policy: use only `rsdenck | piptr@protonmail.com` with `gh` CLI.
+Versioning/release identity policy: use only `rsdenck` with `gh` CLI; configure Git identity locally and do not commit personal email or credentials.
 
 ## License
 

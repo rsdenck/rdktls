@@ -4,7 +4,7 @@
 
 Per project policy:
 
-- **Git identity**: use only `rsdenck | piptr@protonmail.com`
+- **Git identity**: use only `rsdenck`
 - **GitHub operations**: use `gh` CLI
 - **Version format**: SemVer tags `vMAJOR.MINOR.PATCH`
 
@@ -12,7 +12,7 @@ Per project policy:
 
 ```bash
 git config user.name "rsdenck"
-git config user.email "piptr@protonmail.com"
+git config user.email "rsdenck@users.noreply.github.com"
 ```
 
 ## Release Steps
