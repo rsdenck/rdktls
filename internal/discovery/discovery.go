@@ -114,7 +114,7 @@ func detectNGINXEndpoint(ctx context.Context) *Endpoint {
 			Port:       443,
 			ServerName: "localhost",
 			Asset: models.Asset{
-				ID:  "local-nginx",
+				ID:   "local-nginx",
 				Type: "tls_endpoint",
 			},
 		},
@@ -135,7 +135,7 @@ func detectApacheEndpoint(ctx context.Context) *Endpoint {
 					Port:       443,
 					ServerName: "localhost",
 					Asset: models.Asset{
-						ID: "local-apache",
+						ID:   "local-apache",
 						Type: "tls_endpoint",
 					},
 				},
@@ -158,7 +158,7 @@ func EndpointFromCurlAvailability(ctx context.Context) *Endpoint {
 			Port:       443,
 			ServerName: "localhost",
 			Asset: models.Asset{
-				ID: "local-curl-check",
+				ID:   "local-curl-check",
 				Type: "tls_endpoint",
 			},
 		},

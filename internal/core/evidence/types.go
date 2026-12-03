@@ -21,13 +21,13 @@ type Evidence struct {
 // New creates a new Evidence instance with a timestamp.
 func New(method, target, engine string) *Evidence {
 	return &Evidence{
-		Method:      method,
-		Target:      target,
-		Engine:      engine,
-		Timestamp:   stringNow(),
+		Method:        method,
+		Target:        target,
+		Engine:        engine,
+		Timestamp:     stringNow(),
 		EngineVersion: "",
-		RawOutput:   "",
-		Normalized:  map[string]interface{}{},
+		RawOutput:     "",
+		Normalized:    map[string]interface{}{},
 	}
 }
 
