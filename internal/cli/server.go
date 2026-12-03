@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/rsdenck/rdktls/internal/prompts"
+	"github.com/rsdenck/rdktls/internal/security"
 	"github.com/rsdenck/rdktls/internal/servers"
 )
 
@@ -61,6 +62,29 @@ func (a *App) runServerDetect(ctx context.Context, g GlobalOptions, args []strin
 	return ExitOK
 }
 
+func managedSnippet(serverType string) (string, string) {
+	switch strings.ToLower(serverType) {
+	case "nginx":
+		return `# rdktls managed snippet (review before use)
+# Enable modern TLS protocols; adjust ciphers/groups based on your OpenSSL/NGINX build.
+ssl_protocols TLSv1.2 TLSv1.3;
+# Example hybrid PQC group (requires compatible OpenSSL/NGINX build):
+# ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1;
+ssl_prefer_server_ciphers off;
+`, "/etc/nginx/conf.d/rdktls-pqc.conf"
+	case "apache", "httpd", "apache2":
+		return `# rdktls managed snippet (review before use)
+# Enable modern TLS protocols; adjust based on your OpenSSL/Apache build.
+SSLProtocol -all +TLSv1.2 +TLSv1.3
+# Example hybrid PQC group (requires compatible OpenSSL/Apache build):
+# SSLOpenSSLConfCmd Groups X25519MLKEM768:X25519:prime256v1
+SSLHonorCipherOrder off
+`, "/etc/httpd/conf.d/rdktls-pqc.conf"
+	default:
+		return "# rdktls: unsupported server type\n", ""
+	}
+}
+
 func (a *App) runServerInspect(ctx context.Context, g GlobalOptions, args []string) int {
 	if g.Help || hasHelp(args) {
 		fmt.Fprintln(a.Out, "Usage: rdktls server inspect --type <nginx|apache>")
@@ -97,13 +121,14 @@ func (a *App) runServerInspect(ctx context.Context, g GlobalOptions, args []stri
 
 func (a *App) runServerConfigure(ctx context.Context, g GlobalOptions, args []string) int {
 	if g.Help || hasHelp(args) {
-		fmt.Fprintln(a.Out, "Usage: rdktls server configure --type <nginx|apache> [--apply]")
-		fmt.Fprintln(a.Out, "  Default is dry-run. --apply requires explicit confirmation and is not performed without authorization.")
+		fmt.Fprintln(a.Out, "Usage: rdktls server configure --type <nginx|apache> [--apply] [--output <path>]")
+		fmt.Fprintln(a.Out, "  Default is dry-run. --apply writes a managed snippet only to --output after explicit confirmation.")
 		return ExitOK
 	}
 	fs := commonFlagSet("server configure")
 	stype := fs.String("type", "", "Server type: nginx or apache")
-	apply := fs.Bool("apply", false, "Apply changes (requires --yes or interactive confirmation)")
+	apply := fs.Bool("apply", false, "Apply changes (requires explicit confirmation)")
+	output := fs.String("output", "", "Output path for managed config snippet (required with --apply)")
 	if err := fs.Parse(args); err != nil {
 		a.errf("server configure: %v\n", err)
 		return ExitUsage
@@ -130,22 +155,34 @@ func (a *App) runServerConfigure(ctx context.Context, g GlobalOptions, args []st
 	for _, h := range hints {
 		fmt.Fprintln(a.Out, "Hint:      ", h)
 	}
+	snippet, snippetPathHint := managedSnippet(info.Type)
 	fmt.Fprintln(a.Out)
-	fmt.Fprintln(a.Out, "Planned action (dry-run):")
-	fmt.Fprintln(a.Out, "  - No configuration files will be modified without explicit authorization.")
-	fmt.Fprintln(a.Out, "  - Recommended: enable TLS 1.3 and evaluate PQC/hybrid groups supported by your server/OpenSSL build.")
-	fmt.Fprintln(a.Out, "  - Recommended: test config syntax and reload only after backup and validation.")
+	if *apply {
+		fmt.Fprintln(a.Out, "Planned action (apply requested):")
+	} else {
+		fmt.Fprintln(a.Out, "Planned action (dry-run):")
+	}
+	fmt.Fprintln(a.Out, "  - No existing server config will be modified automatically.")
+	fmt.Fprintln(a.Out, "  - A managed TLS/PQC-readiness snippet can be written only to an explicit --output path.")
+	fmt.Fprintln(a.Out, "  - Recommended include path hint:", snippetPathHint)
+	fmt.Fprintln(a.Out, "  - Validate server config and reload only after review/backup.")
+	fmt.Fprintln(a.Out, "Snippet:")
+	fmt.Fprintln(a.Out, snippet)
 	if !*apply {
 		fmt.Fprintln(a.Out, "Status:     dry-run (no changes applied)")
 		return ExitOK
 	}
-	// Apply path - guarded.
-	if !info.Detected {
-		a.errf("server configure: server not detected\n")
-		return ExitUnavailable
+	if strings.TrimSpace(*output) == "" {
+		a.errf("server configure: --output is required with --apply\n")
+		return ExitUsage
+	}
+	outPath, err := security.ValidateOutputPath(*output)
+	if err != nil {
+		a.errf("server configure: %v\n", err)
+		return ExitUsage
 	}
 	p := prompts.New(a.InOrStdin(), a.Out)
-	ok, err := p.ConfirmAction(ctx, "Apply server configuration changes", g.Yes)
+	ok, err := p.ConfirmAction(ctx, fmt.Sprintf("Write managed snippet to %s", outPath), g.Yes)
 	if err != nil {
 		if isCanceled(err) {
 			a.errf("server configure: canceled\n")
@@ -158,8 +195,12 @@ func (a *App) runServerConfigure(ctx context.Context, g GlobalOptions, args []st
 		fmt.Fprintln(a.Out, "Status:     not authorized - no changes applied")
 		return ExitOK
 	}
-	// We intentionally do not auto-edit server configs in this MVP; require manual reviewed change.
-	fmt.Fprintln(a.Out, "Status:     authorized but automatic config mutation is disabled in this build for safety")
-	fmt.Fprintln(a.Out, "Next steps: review docs/server-hardening guidance and apply changes manually with backup/validation")
+	if err := security.WriteFileAtomicWithBackup(outPath, []byte(snippet), 0o644); err != nil {
+		a.errf("server configure: write failed: %v\n", err)
+		return ExitError
+	}
+	fmt.Fprintln(a.Out, "Status:     managed snippet written")
+	fmt.Fprintln(a.Out, "Output:     ", outPath)
+	fmt.Fprintln(a.Out, "Next:       review snippet, include it explicitly, validate config, then reload server")
 	return ExitOK
 }

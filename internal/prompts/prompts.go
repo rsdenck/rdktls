@@ -12,11 +12,12 @@ import (
 type Prompter struct {
 	In  io.Reader
 	Out io.Writer
+	r   *bufio.Reader
 }
 
 // New creates a Prompter.
 func New(in io.Reader, out io.Writer) *Prompter {
-	return &Prompter{In: in, Out: out}
+	return &Prompter{In: in, Out: out, r: bufio.NewReader(in)}
 }
 
 // Confirm asks a y/n question. Per project policy, every answered question must
@@ -70,8 +71,10 @@ func (p *Prompter) askRaw(ctx context.Context, question string, defaultYes bool)
 	lineCh := make(chan string, 1)
 	errCh := make(chan error, 1)
 	go func() {
-		r := bufio.NewReader(p.In)
-		line, err := r.ReadString('\n')
+		if p.r == nil {
+			p.r = bufio.NewReader(p.In)
+		}
+		line, err := p.r.ReadString('\n')
 		if err != nil && len(line) == 0 {
 			errCh <- err
 			return
