@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+      - 'rdktls_beta_*'
 
 permissions:
   contents: write
@@ -30,6 +31,16 @@ jobs:
           git config --global user.name "rsdenck"
           git config --global user.email "rsdenck@users.noreply.github.com"
 
+      - name: Essential checks
+        run: |
+          go mod verify
+          gofmt -l . | tee /tmp/gofmt.out
+          test ! -s /tmp/gofmt.out
+          go vet ./...
+          go test ./...
+          go test -race ./...
+          go build ./...
+
       - name: Build artifacts
         run: |
           set -euo pipefail
@@ -53,11 +64,22 @@ jobs:
           cd dist
           sha256sum * > SHA256SUMS
 
-      - name: Create GitHub Release
+      - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes \
-            dist/*
+          TITLE="${GITHUB_REF_NAME}"
+          PRERELEASE="--prerelease"
+          if [ "${GITHUB_REF_NAME}" = "rdktls_beta_001" ]; then
+            TITLE="rdktls Beta 001"
+          fi
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "Release ${GITHUB_REF_NAME} already exists; uploading assets if missing"
+            gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "${TITLE}" \
+              --generate-notes \
+              ${PRERELEASE} \
+              dist/*
+          fi

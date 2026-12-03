@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, develop, 'dev/**']
   pull_request:
   workflow_dispatch:
 
@@ -44,6 +44,17 @@ jobs:
           go-version: ${{ matrix.go }}
           cache: true
 
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Verify dependencies
+        run: go mod verify
+
+      - name: Validate go.mod/go.sum
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum || (echo "go.mod/go.sum not tidy" >&2; exit 1)
+
       - name: Format check
         if: runner.os == 'Linux'
         run: |
@@ -57,11 +68,24 @@ jobs:
       - name: Vet
         run: go vet ./...
 
-      - name: Test
+      - name: Unit tests
         run: go test ./... -coverprofile=coverage.out
+
+      - name: Race detector
+        run: go test -race ./...
 
       - name: Build
         run: go build -o bin/rdktls ./cmd/rdktls
+
+      - name: Security validation (govulncheck)
+        if: runner.os == 'Linux'
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+      - name: Documentation validation
+        if: runner.os == 'Linux'
+        run: ./scripts/check-docs.sh
 
   build-matrix:
     name: build cross-platform

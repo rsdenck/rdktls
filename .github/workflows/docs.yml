@@ -1,0 +1,73 @@
+name: Docs
+
+on:
+  push:
+    branches: [main, master, develop, 'dev/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    name: Documentation validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check forbidden em dash in Markdown
+        run: ./scripts/check-docs.sh
+
+      - name: Check README logo presence
+        run: |
+          if ! grep -q 'assets/rdktls-logo.png' README.md; then
+            echo "ERROR: README.md missing official logo reference" >&2
+            exit 1
+          fi
+          if [ ! -f assets/rdktls-logo.png ]; then
+            echo "ERROR: assets/rdktls-logo.png missing" >&2
+            exit 1
+          fi
+
+      - name: Check internal Markdown links
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, sys
+          root=Path('.')
+          mds=[p for p in root.rglob('*.md') if '.git' not in p.parts]
+          linkre=re.compile(r'\[[^\]]+\]\(([^)]+)\)')
+          bad=[]
+          for p in mds:
+              text=p.read_text(encoding='utf-8', errors='ignore')
+              for m in linkre.finditer(text):
+                  link=m.group(1).strip()
+                  if link.startswith(('http://','https://','mailto:','#','data:')):
+                      continue
+                  link=link.split('#')[0]
+                  if not link:
+                      continue
+                  target=(p.parent/link).resolve()
+                  if not target.exists():
+                      bad.append((str(p),link))
+          if bad:
+              for f,l in bad:
+                  print(f'BROKEN: {f}: {l}')
+              sys.exit(1)
+          print('OK: internal markdown links')
+          PY
+
+      - name: Check command name consistency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          text=Path('README.md').read_text(encoding='utf-8')
+          required=['scan','pqc','certificate','detect','server','engines','version']
+          missing=[c for c in required if c not in text]
+          if missing:
+              raise SystemExit('Missing commands in README: '+','.join(missing))
+          print('OK: command names present')
+          PY

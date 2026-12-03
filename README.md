@@ -6,133 +6,123 @@
 
 **Post-Quantum TLS Manager** - discovery, assessment, and automation for TLS environments with post-quantum readiness in mind.
 
-> Objective: make post-quantum cryptography assessment and adoption accessible, automated, and reproducible.
+## Description
 
-## Highlights
+`rdktls` is a Go CLI for inspecting TLS endpoints, checking certificate details, detecting local TLS/web server environments, and evaluating post-quantum/hybrid TLS capabilities based on available engines and runtime support.
 
-- **Language**: Go
-- **Distribution**: standalone binary
-- **Platforms**: Linux, Windows, macOS
-- **Integrations**: OpenSSL, wolfSSL, NGINX, Apache HTTP Server (best-effort/detected)
-- **Protocols**: TLS 1.2 and TLS 1.3
-- **PQC focus**: ML-KEM, ML-DSA, hybrid groups (capability-aware by engine/runtime)
+## Objectives
 
-## Security & UX Principles
+- Make post-quantum TLS assessment accessible and reproducible.
+- Provide capability-aware diagnostics instead of unsupported claims.
+- Keep operation safe by default: no shell execution, no silent configuration changes.
 
-- No GUI, no report generation.
-- No mandatory OpenSSL dependency (native Go engine always available).
-- Never modify configurations without explicit authorization.
-- Every interactive answer requires confirmation `(y/n)?`.
-- Direct CLI arguments supported for automation.
-- Results displayed immediately after each operation.
-- `Ctrl+C` cancels the current operation; in direct mode exits cleanly.
+## Features effectively implemented
 
-## Install / Build
+- `scan`: TLS connection scan (version, cipher, ALPN, cert summary, verification status).
+- `pqc`: PQC/hybrid group negotiation test (capability-aware by engine/runtime).
+- `certificate`: certificate inspection (subject, issuer, validity, SAN, signature/public key algorithms, chain).
+- `detect`: local environment detection (OS, arch, Go, tools, engines).
+- `server detect|inspect|configure`: NGINX/Apache detection and read-only inspection; `configure` generates a managed snippet and only writes to an explicit `--output` path after confirmation.
+- `engines`: engine availability/capability inspection.
+- `version` and global options: `-h`, `-v`, `-q`, `-d`, `-y`.
+
+## Requirements
+
+- Go 1.25+ for building from source (see `go.mod`).
+- Optional external tools detected at runtime: `openssl`, `curl`, `nginx`, `apache2/httpd`.
+- No mandatory OpenSSL dependency; native Go engine is always available.
+
+## Installation
+
+### Build from source
 
 ```bash
-# Build
+git clone https://github.com/rsdenck/rdktls.git
+cd rdktls
 make build
-
-# Cross-platform builds
-make build-all
-
-# Run tests
-make test
+./bin/rdktls --help
 ```
 
-Or directly:
+### Go install/build
 
 ```bash
-go build -o bin/rdktls ./cmd/rdktls
+go build -o rdktls ./cmd/rdktls
 ```
 
-## Usage
+## Build
+
+```bash
+make build
+make build-all
+```
+
+Cross-platform artifacts can be built for Linux, macOS, and Windows (amd64/arm64) using the Makefile or release workflow.
+
+## CLI usage
 
 ```bash
 rdktls --help
 rdktls scan --domain example.com
-rdktls scan --domain example.com --port 443
-rdktls scan --domain example.com --servername example.com
+rdktls scan --domain example.com --port 443 --servername example.com
 rdktls scan --domain example.com --engine openssl
-rdktls scan --domain example.com --engine wolfssl
 rdktls pqc --domain example.com --group X25519MLKEM768
 rdktls certificate --domain example.com
 rdktls detect
 rdktls server detect
+rdktls server inspect --type nginx
+rdktls server configure --type nginx --apply --yes --output /tmp/rdktls-nginx.conf
 rdktls engines
 ```
 
-## Commands
+## Cryptographic engines
 
-| Command | Description |
-|---|---|
-| `scan` | Check TLS connection, version, cipher, certificate summary |
-| `pqc` | Test post-quantum/hybrid group negotiation (capability-aware) |
-| `certificate` | Inspect TLS certificate details |
-| `detect` | Detect local TLS environment, tools, engines |
-| `server` | Inspect/detect web servers (configure is guarded/dry-run by default) |
-| `engines` | Inspect cryptographic engines and capabilities |
-| `version` | Display version/build information |
+| Engine | Type | Status |
+|---|---|---|
+| `native` | Go `crypto/tls`, `crypto/x509` | Implemented, always available |
+| `openssl` | OpenSSL CLI adapter | Best effort, depends on local OpenSSL build/capabilities |
+| `wolfssl` | wolfSSL adapter | Best effort, limited in current build; reports availability/capability clearly |
 
-## Global Options
+## Post-quantum resources
 
-| Option | Description |
-|---|---|
-| `-h, --help` | Show help |
-| `-v, --version` | Show version |
-| `-q, --quiet` | Suppress informational output |
-| `-d, --debug` | Enable debug output |
-| `-y, --yes` | Skip safe confirmation prompts (for automation) |
+- The project is capability-aware: it reports what the selected engine/runtime supports.
+- PQC/hybrid group testing depends on the target, engine, and local/runtime crypto capabilities.
+- The tool does not claim a server is post-quantum unless the negotiated/tested capability is confirmed by the engine result.
 
-## Architecture
+## Tests
 
-```text
-rdktls/
-├── cmd/rdktls/                 # CLI entrypoint
-├── internal/
-│   ├── app/                    # signal/context lifecycle
-│   ├── cli/                    # commands, flags, output
-│   ├── prompts/                # y/n prompts and confirmations
-│   ├── discovery/              # environment detection
-│   ├── tls/                    # TLS scan/types
-│   ├── pqc/                    # PQC types/tests
-│   ├── engines/
-│   │   ├── native/             # Go crypto/tls + crypto/x509
-│   │   ├── openssl/            # OpenSSL CLI adapter (best effort)
-│   │   └── wolfssl/            # wolfSSL adapter (best effort)
-│   ├── certificates/           # certificate helpers (extensible)
-│   ├── servers/                # NGINX/Apache detection/inspection
-│   ├── config/                 # build/default config
-│   └── security/               # input validation, safe command exec
-├── docs/
-├── tests/
-├── .github/workflows/
-├── Makefile
-├── go.mod
-├── LICENSE
-└── README.md
+```bash
+go test ./...
+go test -race ./...
+go vet ./...
+gofmt -l .
+./scripts/check-docs.sh
 ```
-
-## Security Model
-
-- No shell execution (`sh -c` not used). External tools run via `exec.CommandContext` with fixed args.
-- Strict input validation for domain, SNI, port, group, and engine.
-- Command output bounded; logs sanitized.
-- TLS scan reports verification state; manual verification used to provide diagnostic details.
-- Server configuration is **read-only by default**. Any apply path requires explicit authorization and safety checks.
-
-See [docs/SECURITY.md](docs/SECURITY.md) and [docs/CI-SECURITY.md](docs/CI-SECURITY.md).
 
 ## CI/CD
 
-GitHub Actions workflows provide:
+GitHub Actions workflows:
+- `CI`: format, vet, tests, race, build, govulncheck, docs check, cross-platform build matrix.
+- `Security`: govulncheck, gosec, gitleaks, dependency review.
+- `Docs`: Markdown/em dash validation, logo/link checks, command consistency.
+- `Release`: essential checks, cross-platform artifacts, SHA256 checksums, GitHub release publishing.
 
-- CI: fmt/vet/test/build matrix across OS/Go versions
-- Security: govulncheck, static checks, dependency review, secret scan
-- Release: semver tags, cross-platform builds, checksums, GitHub Release via `gh`
+## Supported platforms
 
-Versioning/release identity policy: use only `rsdenck` with `gh` CLI; configure Git identity locally and do not commit personal email or credentials.
+Build targets validated by CI matrix/workflow configuration:
+- Linux (amd64, arm64)
+- macOS (amd64, arm64)
+- Windows (amd64, arm64)
+
+Actual runtime capabilities for external engines depend on installed local tools/libraries.
+
+## Security
+
+- No shell command execution; external tools run via `exec.CommandContext` with argument arrays.
+- Strict input validation for domain, SNI, port, group, and engine.
+- No silent configuration mutation; server configuration writes require explicit output path and confirmation.
+- No credentials or personal emails committed to repository files.
+- See [docs/SECURITY.md](docs/SECURITY.md) and [docs/CI-SECURITY.md](docs/CI-SECURITY.md).
 
 ## License
 
-MIT - see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
