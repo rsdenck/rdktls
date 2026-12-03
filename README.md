@@ -127,7 +127,7 @@ GitHub Actions workflows provide:
 - Security: govulncheck, static checks, dependency review, secret scan
 - Release: semver tags, cross-platform builds, checksums, GitHub Release via `gh`
 
-Versioning/release identity policy: use only `rsdenck | piptr@protonmail` with `gh` CLI.
+Versioning/release identity policy: use only `rsdenck | piptr@protonmail.com` with `gh` CLI.
 
 ## License
 

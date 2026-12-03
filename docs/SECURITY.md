@@ -30,4 +30,4 @@
 
 Please report security issues privately to the maintainers before public disclosure. Include reproduction steps, impact, and affected versions.
 
-Maintainer contact: `piptr@protonmail` (rsdenck).
+Maintainer contact: `piptr@protonmail.com` (rsdenck).

@@ -68,7 +68,7 @@ This document defines the security scope for `rdktls` GitHub Actions CI/CD.
 
 ## Versioning & Identity Policy
 
-- Git identity for versioning/release operations: **only** `rsdenck` and `piptr@protonmail`.
+- Git identity for versioning/release operations: **only** `rsdenck` and `piptr@protonmail.com`.
 - GitHub operations use `gh` CLI.
 - Tag format: `vMAJOR.MINOR.PATCH`.
 
