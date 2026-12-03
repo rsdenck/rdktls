@@ -163,7 +163,7 @@ func baseTLSConfig(target tlstypes.Target) *tls.Config {
 		MinVersion: tls.VersionTLS12,
 		// Verification is performed manually after handshake so scans can report
 		// connection and certificate details even when verification fails.
-		InsecureSkipVerify: true,
+		InsecureSkipVerify: true, // #nosec G402 -- manual verification performed after handshake for diagnostic reporting
 	}
 }
 
@@ -180,7 +180,7 @@ func dial(ctx context.Context, target tlstypes.Target, cfg *tls.Config, timeout 
 	_ = raw.SetDeadline(time.Now().Add(timeout))
 	conn := tls.Client(raw, cfg)
 	if err := conn.HandshakeContext(ctx); err != nil {
-		raw.Close()
+		_ = raw.Close()
 		return nil, nil, err
 	}
 	verifyErr := verifyPeer(conn, cfg.ServerName)

@@ -46,6 +46,6 @@ func (a *App) runEngines(ctx context.Context, g GlobalOptions, args []string) in
 			}
 		}
 	}
-	w.Flush()
+	_ = w.Flush()
 	return ExitOK
 }

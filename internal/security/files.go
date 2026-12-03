@@ -34,7 +34,7 @@ func WriteFileAtomicWithBackup(path string, data []byte, mode os.FileMode) error
 		mode = 0o644
 	}
 	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return fmt.Errorf("create output dir: %w", err)
 	}
 	if info, err := os.Stat(path); err == nil {
@@ -42,11 +42,11 @@ func WriteFileAtomicWithBackup(path string, data []byte, mode os.FileMode) error
 			return fmt.Errorf("output path is a directory")
 		}
 		backup := path + ".bak." + time.Now().UTC().Format("20060102T150405Z")
-		old, err := os.ReadFile(path)
+		old, err := os.ReadFile(path) // #nosec G304 -- path validated by ValidateOutputPath and cleaned to absolute path
 		if err != nil {
 			return fmt.Errorf("read existing file for backup: %w", err)
 		}
-		if err := os.WriteFile(backup, old, info.Mode().Perm()); err != nil {
+		if err := os.WriteFile(backup, old, info.Mode().Perm()); err != nil { // #nosec G703 -- backup path derived from validated absolute output path
 			return fmt.Errorf("write backup: %w", err)
 		}
 	} else if !os.IsNotExist(err) {

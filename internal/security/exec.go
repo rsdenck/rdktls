@@ -30,7 +30,7 @@ func RunCommand(ctx context.Context, timeout time.Duration, name string, args ..
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, name, args...) // #nosec G204 -- command executed without shell; args passed separately; inputs validated by callers
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &limitedWriter{buf: &stdout, max: maxCommandOutput}
 	cmd.Stderr = &limitedWriter{buf: &stderr, max: maxCommandOutput}
