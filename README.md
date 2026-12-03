@@ -28,7 +28,7 @@
 
 ## Requirements
 
-- Go 1.25+ for building from source (see `go.mod`).
+- Go 1.26+ for building from source (see `go.mod`).
 - Optional external tools detected at runtime: `openssl`, `curl`, `nginx`, `apache2/httpd`.
 - No mandatory OpenSSL dependency; native Go engine is always available.
 
