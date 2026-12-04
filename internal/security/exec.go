@@ -25,7 +25,7 @@ func RunCommand(ctx context.Context, timeout time.Duration, name string, args ..
 		return CommandResult{}, fmt.Errorf("command name is required")
 	}
 	if hasUnsafeChars(name) || strings.ContainsAny(name, "/\\") && strings.Contains(name, "..") {
-		// allow absolute/relative paths resolved by LookPath caller; keep basic sanity
+		return CommandResult{}, fmt.Errorf("unsafe command name: %s", name)
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

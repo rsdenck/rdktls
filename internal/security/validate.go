@@ -27,9 +27,7 @@ func ValidateDomain(value string) (string, error) {
 	if ip := net.ParseIP(v); ip != nil {
 		return v, nil
 	}
-	if strings.HasSuffix(v, ".") {
-		v = strings.TrimSuffix(v, ".")
-	}
+	v = strings.TrimSuffix(v, ".")
 	if len(v) > 253 {
 		return "", fmt.Errorf("domain is too long")
 	}

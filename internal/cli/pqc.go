@@ -3,8 +3,10 @@ package cli
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/rsdenck/rdktls/internal/config"
+	"github.com/rsdenck/rdktls/internal/core/models"
 	"github.com/rsdenck/rdktls/internal/pqc"
 	"github.com/rsdenck/rdktls/internal/security"
 	tlstypes "github.com/rsdenck/rdktls/internal/tls"
@@ -75,6 +77,29 @@ func (a *App) runPQC(ctx context.Context, g GlobalOptions, args []string) int {
 		a.errf("pqc: %v\n", err)
 		return ExitError
 	}
+
+	// Build evidence for this PQC test
+	evidence := models.Evidence{
+		Method:        "pqc_test",
+		Target:        fmt.Sprintf("%s:%d", d, p),
+		Engine:        en,
+		EngineVersion: "runtime",
+		RawOutput:     fmt.Sprintf("group=%s supported=%v", gr, res.Supported),
+		Timestamp:     time.Now().UTC().Format(time.RFC3339),
+	}
+	if res.Supported {
+		evidence.Confidence = "high"
+		evidence.Normalized = map[string]interface{}{
+			"group":       res.Group,
+			"tls_version": res.TLSVersion,
+			"details":     res.Details,
+			"notes":       res.Notes,
+		}
+	} else {
+		evidence.Confidence = "low"
+		evidence.Limitations = "PQC group not supported by this engine/runtime"
+	}
+
 	fmt.Fprintln(a.Out, "Target:    ", fmt.Sprintf("%s:%d", res.Domain, res.Port))
 	fmt.Fprintln(a.Out, "Engine:    ", res.Engine)
 	fmt.Fprintln(a.Out, "Group:     ", res.Group)
@@ -89,6 +114,7 @@ func (a *App) runPQC(ctx context.Context, g GlobalOptions, args []string) int {
 	for _, n := range res.Notes {
 		fmt.Fprintln(a.Out, "Note:      ", n)
 	}
+	fmt.Fprintln(a.Out, "---\nEvidence: method=", evidence.Method, " confidence=", evidence.Confidence, " target=", evidence.Target, "\n---")
 	if res.Error != "" {
 		fmt.Fprintln(a.Out, "Error:     ", res.Error)
 		return ExitError

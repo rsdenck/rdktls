@@ -103,6 +103,20 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		return a.runServer(ctx, g, cmdArgs)
 	case "engines":
 		return a.runEngines(ctx, g, cmdArgs)
+	case "policy":
+		return a.runPolicy(g, cmdArgs)
+	case "integrations":
+		return a.runIntegrations(g, cmdArgs)
+	case "pki":
+		return a.runPKI(g, cmdArgs)
+	case "validation":
+		return a.runValidation(g, cmdArgs)
+	case "monitoring":
+		return a.runMonitoring(g, cmdArgs)
+	case "governance":
+		return a.runGovernance(g, cmdArgs)
+	case "enterprise":
+		return a.runEnterprise(g, cmdArgs)
 	default:
 		fmt.Fprintf(a.Err, "Unknown command: %s\n\n", cmd)
 		a.printHelp()
@@ -146,6 +160,13 @@ Commands:
   detect        Detect TLS environment
   server        Inspect or configure web servers
   engines       Inspect cryptographic engines
+  policy        Evaluate and validate TLS policies
+  integrations  Assess proxy/cloud integrations (HAProxy, Envoy, Kubernetes, Cloudflare)
+  pki           Certificate and PKI modernization (inventory, assessment, renewal)
+  validation    Validation and interoperability testing (Phase 9)
+  monitoring    Continuous monitoring and drift detection (Phase 10)
+  governance    Governance and compliance (Phase 11)
+  enterprise    Enterprise management (Phase 12)
   version       Display version information
   help          Display help information
 
@@ -168,6 +189,17 @@ Examples:
   rdktls detect
   rdktls server detect
   rdktls engines
+  rdktls policy evaluate --policy policy.json --data-string '{"tls_version":"TLS 1.3"}'
+  rdktls integrations list
+  rdktls integrations assess --type haproxy
+  rdktls pki inventory --name "Production Certs"
+  rdktls pki assess --asset denck.pro --sig-alg RSA --readiness not_ready
+  rdktls validation suite --name "TLS Validation"
+  rdktls validation run --suite <id>
+  rdktls monitoring check --name "TLS Check" --asset denck.pro --type negotiation --interval 1h
+  rdktls monitoring drift --asset denck.pro --type certificate --severity high --description "Cert expired"
+  rdktls governance ownership --name "John Doe" --asset denck.pro --type team
+  rdktls enterprise user --name "John Doe" --email jdoe@example.com --role admin
 
 Documentation:
   https://github.com/rsdenck/rdktls
@@ -179,13 +211,6 @@ func (a *App) infof(g GlobalOptions, format string, args ...any) {
 		return
 	}
 	fmt.Fprintf(a.Out, format, args...)
-}
-
-func (a *App) debugf(g GlobalOptions, format string, args ...any) {
-	if !g.Debug || g.Quiet {
-		return
-	}
-	fmt.Fprintf(a.Err, "[debug] "+format, args...)
 }
 
 func (a *App) errf(format string, args ...any) {

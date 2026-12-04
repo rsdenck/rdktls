@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/rsdenck/rdktls/internal/config"
+	"github.com/rsdenck/rdktls/internal/core/models"
 	"github.com/rsdenck/rdktls/internal/security"
 	tlstypes "github.com/rsdenck/rdktls/internal/tls"
 )
@@ -71,7 +73,37 @@ func (a *App) runScan(ctx context.Context, g GlobalOptions, args []string) int {
 		a.errf("scan: %v\n", err)
 		return ExitError
 	}
+
+	// Build evidence for this scan
+	evidence := models.Evidence{
+		Method:        "native_tls_handshake",
+		Target:        fmt.Sprintf("%s:%d", d, p),
+		Engine:        en,
+		EngineVersion: "runtime",
+		RawOutput:     "",
+		Timestamp:     time.Now().UTC().Format(time.RFC3339),
+	}
+	if res.Connected {
+		evidence.Confidence = "high"
+		evidence.Normalized = map[string]interface{}{
+			"tls_version":         res.TLSVersion,
+			"cipher_suite":        res.CipherSuite,
+			"alpn":                res.ALPN,
+			"server_name":         res.ServerName,
+			"verified":            res.Verified,
+			"peer_cert_subject":   res.PeerCertSubject,
+			"peer_cert_issuer":    res.PeerCertIssuer,
+			"peer_cert_not_after": res.PeerCertNotAfter,
+			"pqc_hint":            res.PQCHint,
+			"notes":               res.Notes,
+		}
+	} else {
+		evidence.Confidence = "low"
+		evidence.Limitations = "no TLS connection established"
+	}
+
 	a.printScanResult(g, res)
+	fmt.Fprintln(a.Out, "---\nEvidence: method=", evidence.Method, " confidence=", evidence.Confidence, " target=", evidence.Target, "\n---")
 	if res.Error != "" {
 		return ExitError
 	}

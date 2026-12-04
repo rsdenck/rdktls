@@ -53,20 +53,20 @@ type NormalizedCapability struct {
 // MapFromNativeEngineCapability maps a native engine Detect() output to NormalizedCapability.
 func MapFromNativeEngineCapability(c pqc.Capability) NormalizedCapability {
 	return NormalizedCapability{
-		Engine:            c.Engine,
-		Available:         c.Available,
-		EngineVersion:     c.Version,
-		Protocols:         normalizeProtocols(c), // placeholder
-		KeyExchangeGroups: c.Groups,
-		SignatureAlgorithms: normalizeSignatures(c), // placeholder
+		Engine:                  c.Engine,
+		Available:               c.Available,
+		EngineVersion:           c.Version,
+		Protocols:               normalizeProtocols(c), // placeholder
+		KeyExchangeGroups:       c.Groups,
+		SignatureAlgorithms:     normalizeSignatures(c),       // placeholder
 		CertificateCapabilities: normalizeCertCapabilities(c), // placeholder
-		Limitations:       c.Notes,
-		Confidence:        "medium",
+		Limitations:             c.Notes,
+		Confidence:              "medium",
 	}
 }
 
 // placeholder helpers //////////////////////////////////////////////////////////
 
-func normalizeProtocols(c pqc.Capability) []string { return nil }
-func normalizeSignatures(c pqc.Capability) []string { return nil }
+func normalizeProtocols(c pqc.Capability) []string        { return nil }
+func normalizeSignatures(c pqc.Capability) []string       { return nil }
 func normalizeCertCapabilities(c pqc.Capability) []string { return nil }

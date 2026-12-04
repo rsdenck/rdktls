@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/rsdenck/rdktls/internal/core/remediation"
 	"github.com/rsdenck/rdktls/internal/prompts"
 	"github.com/rsdenck/rdktls/internal/security"
 	"github.com/rsdenck/rdktls/internal/servers"
@@ -181,8 +182,29 @@ func (a *App) runServerConfigure(ctx context.Context, g GlobalOptions, args []st
 		a.errf("server configure: %v\n", err)
 		return ExitUsage
 	}
+	// Build remediation plan using the remediation engine (Phase 6).
+	engine := remediation.NewEngine()
+	plan := engine.CreatePlan(
+		fmt.Sprintf("server-configure-%s", t),
+		fmt.Sprintf("Apply managed TLS/PQC snippet to %s server", t),
+		t,
+	)
+	step := remediation.NewRemediationStep(
+		"step-1",
+		string(remediation.OperationTypeApply),
+		t,
+		fmt.Sprintf("Write managed snippet to %s", outPath),
+	)
+	step.TargetPath = outPath
+	step.Snippet = snippet
+	if err := engine.AddStep(plan.ID, step); err != nil {
+		a.errf("server configure: failed to add step: %v\n", err)
+		return ExitError
+	}
+
+	// Require explicit confirmation before authorization.
 	p := prompts.New(a.InOrStdin(), a.Out)
-	ok, err := p.ConfirmAction(ctx, fmt.Sprintf("Write managed snippet to %s", outPath), g.Yes)
+	ok, err := p.ConfirmAction(ctx, fmt.Sprintf("Authorize remediation plan %s", plan.ID), g.Yes)
 	if err != nil {
 		if isCanceled(err) {
 			a.errf("server configure: canceled\n")
@@ -195,12 +217,52 @@ func (a *App) runServerConfigure(ctx context.Context, g GlobalOptions, args []st
 		fmt.Fprintln(a.Out, "Status:     not authorized - no changes applied")
 		return ExitOK
 	}
-	if err := security.WriteFileAtomicWithBackup(outPath, []byte(snippet), 0o644); err != nil {
-		a.errf("server configure: write failed: %v\n", err)
+
+	if err := plan.Authorize(fmt.Sprintf("user-confirmed:%s", plan.ID)); err != nil {
+		a.errf("server configure: authorization failed: %v\n", err)
 		return ExitError
 	}
+
+	// Dry-run first to show what will happen.
+	dr, err := engine.DryRun(plan.ID)
+	if err != nil {
+		a.errf("server configure: dry-run failed: %v\n", err)
+		return ExitError
+	}
+	fmt.Fprintln(a.Out, "Dry-run:    changes would be applied:", dr.WouldApply)
+	for _, w := range dr.Warnings {
+		fmt.Fprintln(a.Out, "Warning:    ", w)
+	}
+
+	// Final confirmation before applying.
+	ok, err = p.ConfirmAction(ctx, fmt.Sprintf("Apply remediation plan %s", plan.ID), g.Yes)
+	if err != nil {
+		if isCanceled(err) {
+			a.errf("server configure: canceled\n")
+			return ExitCanceled
+		}
+		a.errf("server configure: %v\n", err)
+		return ExitError
+	}
+	if !ok {
+		fmt.Fprintln(a.Out, "Status:     apply cancelled by user - no changes applied")
+		return ExitOK
+	}
+
+	if err := engine.Apply(plan.ID); err != nil {
+		a.errf("server configure: apply failed: %v\n", err)
+		return ExitError
+	}
+
 	fmt.Fprintln(a.Out, "Status:     managed snippet written")
 	fmt.Fprintln(a.Out, "Output:     ", outPath)
+	fmt.Fprintln(a.Out, "Plan ID:    ", plan.ID)
+	fmt.Fprintln(a.Out, "Plan:       ", plan.Status)
+	fmt.Fprintln(a.Out, "Progress:   ", fmt.Sprintf("%.1f%%", plan.Progress()))
 	fmt.Fprintln(a.Out, "Next:       review snippet, include it explicitly, validate config, then reload server")
+	if plan.Backup != nil {
+		fmt.Fprintln(a.Out, "Backup:     ", plan.Backup.ID)
+		fmt.Fprintln(a.Out, "Backup path:", plan.Backup.ConfigPath)
+	}
 	return ExitOK
 }

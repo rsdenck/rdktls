@@ -47,17 +47,17 @@ func TestEndpointJSON(t *testing.T) {
 
 func TestCertificateJSON(t *testing.T) {
 	c := &Certificate{
-		Asset:            Asset{ID: "cert1"},
-		Subject:          "CN=example.com",
-		Issuer:           "C=US,O=Let's Encrypt",
-		NotBefore:        "2026-01-01T00:00:00Z",
-		NotAfter:         "2027-01-01T00:00:00Z",
-		DNSNames:         []string{"example.com"},
+		Asset:              Asset{ID: "cert1"},
+		Subject:            "CN=example.com",
+		Issuer:             "C=US,O=Let's Encrypt",
+		NotBefore:          "2026-01-01T00:00:00Z",
+		NotAfter:           "2027-01-01T00:00:00Z",
+		DNSNames:           []string{"example.com"},
 		SignatureAlgorithm: "RSA",
 		PublicKeyAlgorithm: "RSA",
-		Version:          3,
-		IsCA:             false,
-		KeyAlgorithm:     "RSA",
+		Version:            3,
+		IsCA:               false,
+		KeyAlgorithm:       "RSA",
 	}
 	data, err := json.Marshal(c)
 	if err != nil {
@@ -74,14 +74,14 @@ func TestCertificateJSON(t *testing.T) {
 
 func TestFindingJSON(t *testing.T) {
 	f := &Finding{
-		ID:          "find1",
-		AssetID:     "asset1",
-		Type:        "unsupported_pqc",
-		Confidence:  "high",
-		Limitations: "engine does not support this group",
+		ID:             "find1",
+		AssetID:        "asset1",
+		Type:           "unsupported_pqc",
+		Confidence:     "high",
+		Limitations:    "engine does not support this group",
 		Recommendation: "use native engine or upgrade",
-		Blockers:    []string{"external vendor constraint"},
-		DetectedAt:  "2026-12-03T10:00:00Z",
+		Blockers:       []string{"external vendor constraint"},
+		DetectedAt:     "2026-12-03T10:00:00Z",
 	}
 	data, err := json.Marshal(f)
 	if err != nil {
@@ -104,11 +104,11 @@ func TestAssessmentResultJSON(t *testing.T) {
 	endpoint := &Endpoint{Asset: *asset, Domain: "test.com", Port: 443}
 	finding := &Finding{ID: "f1", AssetID: "a1", Type: "weak_key", Confidence: "medium"}
 	assessment := &AssessmentResult{
-		Asset:      asset,
-		Endpoint:   endpoint,
-		Findings:   []*Finding{finding},
+		Asset:             asset,
+		Endpoint:          endpoint,
+		Findings:          []*Finding{finding},
 		OverallConfidence: "medium",
-		AssessedAt:   "2026-12-03T10:00:00Z",
+		AssessedAt:        "2026-12-03T10:00:00Z",
 	}
 	data, err := json.Marshal(assessment)
 	if err != nil {
@@ -125,13 +125,13 @@ func TestAssessmentResultJSON(t *testing.T) {
 
 func TestEvidenceJSON(t *testing.T) {
 	ev := &Evidence{
-		Method:       "native_tls_handshake",
-		Timestamp:    "2026-12-03T10:00:00Z",
-		Target:       "example.com:443",
-		Engine:       "native",
+		Method:        "native_tls_handshake",
+		Timestamp:     "2026-12-03T10:00:00Z",
+		Target:        "example.com:443",
+		Engine:        "native",
 		EngineVersion: "go1.26.11",
-		RawOutput:    "TLS 1.3 verified",
-		Normalized:   map[string]interface{}{"group": "X25519MLKEM768"},
+		RawOutput:     "TLS 1.3 verified",
+		Normalized:    map[string]interface{}{"group": "X25519MLKEM768"},
 	}
 	data, err := json.Marshal(ev)
 	if err != nil {

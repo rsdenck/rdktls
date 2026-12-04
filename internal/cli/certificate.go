@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/rsdenck/rdktls/internal/config"
+	"github.com/rsdenck/rdktls/internal/core/models"
 	"github.com/rsdenck/rdktls/internal/security"
 	tlstypes "github.com/rsdenck/rdktls/internal/tls"
 )
@@ -105,6 +107,36 @@ func (a *App) runCertificate(ctx context.Context, g GlobalOptions, args []string
 	for _, n := range info.Notes {
 		fmt.Fprintln(a.Out, "Note:       ", n)
 	}
+
+	// Build evidence for this certificate inspection
+	evidence := models.Evidence{
+		Method:        "cert_inspection",
+		Target:        fmt.Sprintf("%s:%d", info.Target.Domain, info.Target.Port),
+		Engine:        info.Engine,
+		EngineVersion: "runtime",
+		RawOutput:     "",
+		Timestamp:     time.Now().UTC().Format(time.RFC3339),
+	}
+	if info.Verified {
+		evidence.Confidence = "high"
+		evidence.Normalized = map[string]interface{}{
+			"subject":        info.Subject,
+			"issuer":         info.Issuer,
+			"serial_number":  info.SerialNumber,
+			"not_before":     info.NotBefore,
+			"not_after":      info.NotAfter,
+			"dns_names":      info.DNSNames,
+			"signature_alg":  info.SignatureAlg,
+			"public_key_alg": info.PublicKeyAlg,
+			"version":        info.Version,
+			"is_ca":          info.IsCA,
+		}
+	} else {
+		evidence.Confidence = "low"
+		evidence.Limitations = "Certificate inspection did not verify"
+	}
+
+	fmt.Fprintln(a.Out, "---\nEvidence: method=", evidence.Method, " confidence=", evidence.Confidence, " target=", evidence.Target, "\n---")
 	if info.Error != "" {
 		fmt.Fprintln(a.Out, "Error:      ", info.Error)
 		return ExitError

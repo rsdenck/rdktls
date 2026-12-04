@@ -1,5 +1,7 @@
 package evidence
 
+import "time"
+
 // Evidence supports a finding with traceable data.
 type Evidence struct {
 	// Method describes how the evidence was obtained (e.g., "native_tls_handshake", "openssl_s_client", "config_inspection").
@@ -16,23 +18,23 @@ type Evidence struct {
 	RawOutput string `json:"rawOutput,omitempty"`
 	// Normalized is the structured representation of the raw output.
 	Normalized map[string]interface{} `json:"normalized,omitempty"`
+	// Confidence indicates the confidence level in the evidence.
+	Confidence string `json:"confidence,omitempty"`
+	// Limitations describes any known limitations of the evidence.
+	Limitations string `json:"limitations,omitempty"`
 }
 
 // New creates a new Evidence instance with a timestamp.
 func New(method, target, engine string) *Evidence {
 	return &Evidence{
-		Method:      method,
-		Target:      target,
-		Engine:      engine,
-		Timestamp:   stringNow(),
+		Method:        method,
+		Target:        target,
+		Engine:        engine,
+		Timestamp:     time.Now().UTC().Format(time.RFC3339),
 		EngineVersion: "",
-		RawOutput:   "",
-		Normalized:  map[string]interface{}{},
+		RawOutput:     "",
+		Normalized:    map[string]interface{}{},
+		Confidence:    "",
+		Limitations:   "",
 	}
-}
-
-// stringNow returns an RFC3339-ish timestamp (simple placeholder).
-func stringNow() string {
-	// In a real implementation, use time.Now().UTC().Format(time.RFC3339)
-	return "2026-12-03T15:30:00Z"
 }

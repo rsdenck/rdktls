@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rsdenck/rdktls/internal/core/models"
 	"github.com/rsdenck/rdktls/internal/pqc"
 	tlstypes "github.com/rsdenck/rdktls/internal/tls"
 )
@@ -21,20 +22,42 @@ func New() *Engine { return &Engine{} }
 
 func (e *Engine) Name() string { return "native" }
 
-func (e *Engine) Detect(ctx context.Context) (pqc.Capability, error) {
-	caps := pqc.Capability{
-		Engine:    e.Name(),
-		Available: true,
-		Version:   runtime.Version(),
-	}
+func (e *Engine) computeCapability() pqc.Capability {
 	groups, pqcSupported := supportedGroups()
-	caps.Groups = groups
-	caps.PQCSupported = pqcSupported
-	caps.Signatures = supportedSignatureSchemes()
-	if !pqcSupported {
-		caps.Notes = append(caps.Notes, "No PQC/hybrid key exchange groups detected in this Go runtime; use openssl/wolfssl engines for broader PQC coverage")
+	sigs := supportedSignatureSchemes()
+	return pqc.Capability{
+		Engine:       e.Name(),
+		Available:    true,
+		Version:      runtime.Version(),
+		Groups:       groups,
+		PQCSupported: pqcSupported,
+		Signatures:   sigs,
+		Notes:        nil,
 	}
-	return caps, nil
+}
+
+func (e *Engine) Detect(ctx context.Context) (pqc.Capability, error) {
+	return e.computeCapability(), nil
+}
+
+// DetectWithEvidence returns capability with explicit evidence metadata.
+func (e *Engine) DetectWithEvidence(ctx context.Context) (pqc.Capability, models.Evidence) {
+	caps := e.computeCapability()
+	ev := models.Evidence{
+		Method:        "capability_detect",
+		Target:        "runtime",
+		Engine:        e.Name(),
+		EngineVersion: "runtime",
+		RawOutput:     "",
+		Normalized: map[string]interface{}{
+			"go_version":    runtime.Version(),
+			"pqc_supported": caps.PQCSupported,
+			"groups":        caps.Groups,
+			"signatures":    caps.Signatures,
+			"limitations":   caps.Notes,
+		},
+	}
+	return caps, ev
 }
 
 func (e *Engine) Scan(ctx context.Context, target tlstypes.Target, opts tlstypes.ScanOptions) (tlstypes.ScanResult, error) {
